@@ -9,7 +9,13 @@
 #   TV_HOST=192.168.1.50 ./clean.sh
 
 set -euo pipefail
-cd "$(dirname "$0")"
+
+# Prevent MSYS / Git-Bash on Windows from mangling remote POSIX paths (e.g. /data/local/tmp/...)
+export MSYS_NO_PATHCONV=1
+export MSYS2_ARG_CONV_EXCL="*"
+
+SCRIPT_DIR=$(cd "$(dirname "$0")" && (pwd -W 2>/dev/null || pwd))
+cd "$SCRIPT_DIR"
 
 TV_HOST=""
 MODE="full"
@@ -52,23 +58,36 @@ run_adb() {
     adb -s "$TARGET" "$@"
 }
 
-# Execute a shell command as root via GhostLock with 15s timeout
+# Execute a shell command as root via GhostLock with 15s timeout (< /dev/null prevents swallowing stdin in loops)
 su_exec() {
-    timeout 15s adb -s "$TARGET" shell "/data/local/tmp/gl/su -c '$*'"
+    timeout 15s adb -s "$TARGET" shell "/data/local/tmp/gl/su -c '$*'" < /dev/null
 }
 
-# 1. Connect over ADB with strict timeouts
+# 1. Connect over ADB with active network retry
 check_connection() {
     echo "[1/6] Connecting to device..."
-    timeout 5s adb connect "$TARGET" >/dev/null 2>&1 || true
-    if ! timeout 8s adb -s "$TARGET" wait-for-device; then
-        echo "ERROR: Connection timed out. Make sure the TV is turned ON and awake." >&2
+    local n=0
+    local connected=0
+
+    # For TCP/IP network devices, poll with active connect instead of a blind wait-for-device
+    while [ "$n" -lt 15 ]; do
+        timeout 5s adb connect "$TARGET" >/dev/null 2>&1 || true
+        if timeout 3s adb -s "$TARGET" get-state 2>/dev/null | grep -q "device"; then
+            connected=1
+            break
+        fi
+        n=$((n + 1))
+        sleep 2
+    done
+
+    if [ "$connected" -ne 1 ]; then
+        echo "ERROR: Connection timed out to $TARGET. Make sure the TV is turned ON, connected to Wi-Fi, and awake." >&2
         exit 1
     fi
 
-    MODEL=$(timeout 5s adb -s "$TARGET" shell getprop ro.product.model | tr -d '\r')
-    BOARD=$(timeout 5s adb -s "$TARGET" shell getprop ro.product.name | tr -d '\r')
-    FIREOS=$(timeout 5s adb -s "$TARGET" shell getprop ro.build.version.name | tr -d '\r')
+    MODEL=$(timeout 5s adb -s "$TARGET" shell getprop ro.product.model 2>/dev/null | tr -d '\r')
+    BOARD=$(timeout 5s adb -s "$TARGET" shell getprop ro.product.name 2>/dev/null | tr -d '\r')
+    FIREOS=$(timeout 5s adb -s "$TARGET" shell getprop ro.build.version.name 2>/dev/null | tr -d '\r')
     echo "Connected: $MODEL ($BOARD) running $FIREOS"
 }
 

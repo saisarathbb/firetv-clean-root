@@ -8,7 +8,13 @@
 #   or: TV_HOST=192.168.1.50 ./restore.sh
 
 set -euo pipefail
-cd "$(dirname "$0")"
+
+# Prevent MSYS / Git-Bash on Windows from mangling remote POSIX paths (e.g. /data/local/tmp/...)
+export MSYS_NO_PATHCONV=1
+export MSYS2_ARG_CONV_EXCL="*"
+
+SCRIPT_DIR=$(cd "$(dirname "$0")" && (pwd -W 2>/dev/null || pwd))
+cd "$SCRIPT_DIR"
 
 TV_HOST="${1:-${TV_HOST:-}}"
 if [ -z "$TV_HOST" ]; then
@@ -28,11 +34,23 @@ echo " Target: $TARGET"
 echo "=========================================================="
 
 su_exec() {
-    timeout 15s adb -s "$TARGET" shell "/data/local/tmp/gl/su -c '$*'"
+    timeout 15s adb -s "$TARGET" shell "/data/local/tmp/gl/su -c '$*'" < /dev/null
 }
 
-timeout 5s adb connect "$TARGET" >/dev/null 2>&1 || true
-if ! timeout 8s adb -s "$TARGET" wait-for-device; then
+echo "Connecting to device..."
+connected=0
+n=0
+while [ "$n" -lt 15 ]; do
+    timeout 5s adb connect "$TARGET" >/dev/null 2>&1 || true
+    if timeout 3s adb -s "$TARGET" get-state 2>/dev/null | grep -q "device"; then
+        connected=1
+        break
+    fi
+    n=$((n + 1))
+    sleep 2
+done
+
+if [ "$connected" -ne 1 ]; then
     echo "ERROR: Connection timed out. Make sure the TV is turned ON and awake." >&2
     exit 1
 fi

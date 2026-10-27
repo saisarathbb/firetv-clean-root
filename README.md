@@ -80,6 +80,12 @@ Options:
 - `./clean.sh <IP> --debloat-only`: only debloat telemetry, ads, and set AdGuard DNS.
 - `./clean.sh <IP> --build`: rebuild launcher APK from source using Gradle.
 
+#### Windows (Git Bash) Compatibility
+The scripts (`clean.sh` and `restore.sh`) natively support **Windows via Git Bash**. They automatically configure `MSYS_NO_PATHCONV=1` and `MSYS2_ARG_CONV_EXCL="*"` so MSYS does not mangle remote Android POSIX paths (`/data/local/tmp/...`), and use active TCP connect loops for Wi-Fi ADB.
+
+#### Note on CleanYourTV Launcher Versions
+The bundled `launcher/cleanyourtv-release.apk` is a verified, lightweight production build tailored with Fire OS Settings routing bypasses and SSID privacy masking, supporting primary overlay options (`dock_apps`, `hidden_apps`). If your setup requires the latest upstream CleanYourTV overlay schema (`library_apps`, `launch_actions`, `app_banners`), run with `./clean.sh <FIRE_TV_IP> --build` to compile directly from `launcher/` source.
+
 The script executes the complete setup in one pass:
 1. Connects to the Fire TV over ADB with connection timeout safeguards.
 2. Initializes the GhostLock root daemon (`/data/local/tmp/gl/ghostlock_root`).
