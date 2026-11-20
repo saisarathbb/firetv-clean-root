@@ -1,8 +1,8 @@
 # firetv-clean-root
 
-Native launcher replacement, system debloat, and Appstore DRM bypass for Amazon Fire TV devices using in-memory root.
+Native launcher replacement and system debloat for Amazon Fire TV devices using in-memory root.
 
-[The prompt](PROMPT.md) · [Architecture](docs/ARCHITECTURE.md) · [Debloat list](profiles/sheldon_lite_fireos7.txt) · [Hotstar Kiwi patch](docs/HOTSTAR_KIWI_PATCH.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
+[The prompt](PROMPT.md) · [Architecture](docs/ARCHITECTURE.md) · [Debloat list](profiles/sheldon_lite_fireos7.txt) · [Troubleshooting](docs/TROUBLESHOOTING.md)
 
 Unlike Google TV or standard Android TV, Fire OS marks its stock launcher (`com.amazon.tv.launcher`) and telemetry services as protected system packages. Standard `pm disable-user` calls fail with `SecurityException`, and button-remapping apps rely on accessibility key listeners that introduce a 500–1500 ms delay and get killed by Amazon OTA updates.
 
@@ -94,18 +94,8 @@ The script executes the complete setup in one pass:
 5. Installs the CleanYourTV native launcher and pre-compiles dex via `dex2oat`.
 6. Disables `com.amazon.tv.launcher` and registers CleanYourTV as default HOME.
 7. Disables Amazon OTA update services.
-8. Neutralizes Hotstar Kiwi DRM account enforcement if Hotstar is detected.
 
 Alternatively, paste [PROMPT.md](PROMPT.md) into Claude Code, Antigravity, or your AI coding assistant to run the process step by step.
-
----
-
-## Warning & Note on Third-Party Streaming Apps (Hotstar)
-
-Modifying bytecode in proprietary streaming applications carries the inherent risk of account flagging, session invalidation, or service suspension if backend security attestation detects altered APK signatures. The maintainers of this repository are **NOT responsible for any loss of account access, bans, or damages**.
-
-- **Zero-Risk Alternative Path:** If you want a completely risk-free option without modifying any code, **simply log into your Amazon account on the Fire TV Stick**. The Kiwi check only triggers when no Amazon account is present on the device.
-- **Maintainer Usage Note:** The author is actively using this patched Hotstar build on their personal Fire TV Stick at their own risk; to date, no account bans, flags, or integrity blocks have been encountered, and 4K Widevine L1 playback works without issue. See [docs/HOTSTAR_KIWI_PATCH.md](docs/HOTSTAR_KIWI_PATCH.md) for full smali reverse engineering details.
 
 ---
 
@@ -133,7 +123,6 @@ firetv-clean-root/
 ├── docs/
 │   ├── ARCHITECTURE.md          # Exploit details, SELinux patching, and Home intent routing
 │   ├── DEBLOAT_LISTS.md         # Full package breakdown: safe vs load-bearing
-│   ├── HOTSTAR_KIWI_PATCH.md    # Smali reverse engineering, Kiwi DRM, and account warnings
 │   └── TROUBLESHOOTING.md       # Recovery steps, ADB fixes, and rollback
 ├── CONTRIBUTING.md
 ├── LICENSE

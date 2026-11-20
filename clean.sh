@@ -229,16 +229,9 @@ block_ota() {
     done
 }
 
-# 6. Check Streaming App Dependencies (Hotstar Kiwi DRM)
-check_streaming_deps() {
-    echo "[6/6] Verifying streaming app dependencies..."
-    if timeout 5s adb -s "$TARGET" shell "pm path in.startv.hotstar" >/dev/null 2>&1; then
-        echo "Hotstar detected. Compiling dex2oat..."
-        echo "Notice: Modifying Hotstar smali bytecode carries potential risk of account suspension if backend integrity checks detect altered signatures. Use at your own risk."
-        su_exec "cmd package compile -m speed -f in.startv.hotstar"
-    fi
-
-    # Trigger Home key to bring launcher to front
+# 6. Launch and Bring Launcher to Front
+launch_home() {
+    echo "[6/6] Bringing CleanYourTV launcher to front..."
     timeout 5s adb -s "$TARGET" shell "am start -n com.gathin.tvhome/.MainActivity >/dev/null 2>&1 || true"
     timeout 5s adb -s "$TARGET" shell "input keyevent 3"
 }
@@ -257,7 +250,7 @@ fi
 
 if [ "$MODE" = "full" ]; then
     block_ota
-    check_streaming_deps
+    launch_home
 fi
 
 echo ""
