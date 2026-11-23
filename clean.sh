@@ -108,7 +108,9 @@ check_root() {
 
     if ! echo "$STATUS" | grep -q "uid=0(root)"; then
         echo "ERROR: GhostLock root daemon failed to start on $TARGET." >&2
-        echo "Ensure GhostLock binary is placed in /data/local/tmp/gl/ghostlock_root." >&2
+        echo "Note: GhostLock exploit binary is not bundled in this repo." >&2
+        echo "Please obtain the matching binary for your kernel from https://github.com/R0rt1z2/GhostLock or XDA," >&2
+        echo "push it to /data/local/tmp/gl/ghostlock_root on the device, and chmod +x it." >&2
         exit 1
     fi
     echo "Root verified: $STATUS"

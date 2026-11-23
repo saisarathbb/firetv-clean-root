@@ -64,12 +64,28 @@ The included CleanYourTV build (`launcher/cleanyourtv-release.apk`) contains mod
 
 ## Quick Start (One Command)
 
-### 1. Enable ADB on Fire TV
+### 1. Prerequisites: Root Vector (GhostLock)
+
+This repository manages launcher replacement, package manager bypasses, and system debloating once in-memory root access is established.
+
+> [!NOTE]
+> **Is the exploit binary bundled?**  
+> No. The kernel exploit binary (`ghostlock_root`) is not distributed directly inside this repository.  
+> - **Precompiled Binaries:** Prebuilt binaries matching specific Fire OS kernel releases (4.4, 4.9, 4.14) can be found in the [GhostLock XDA threads](https://xdaforums.com/t/temp-root-fire-tv-stick-4k-max-1st-gen-kara.4801361/) or directly from [R0rt1z2/GhostLock](https://github.com/R0rt1z2/GhostLock).
+> - **Building from Source:** If you compile from source, clone [GhostLock](https://github.com/R0rt1z2/GhostLock) and execute `./makedist.sh`. GhostLock's `makedist.sh` **automatically downloads the required Android NDK (r29)** into its build cache; you do not need NDK packaged in your distro's apt repositories.
+> - **Staging on Fire TV:**
+>   ```bash
+>   adb shell "mkdir -p /data/local/tmp/gl"
+>   adb push ghostlock_root /data/local/tmp/gl/ghostlock_root
+>   adb shell "chmod +x /data/local/tmp/gl/ghostlock_root"
+>   ```
+
+### 2. Enable ADB on Fire TV
 1. On your Fire TV, open `Settings` > `My Fire TV` > `About`.
 2. Highlight your device name and click the select button 7 times to enable Developer Options.
 3. Go back one screen > `Developer Options` > turn on **ADB Debugging**.
 
-### 2. Run Setup
+### 3. Run Setup
 ```bash
 ./clean.sh <FIRE_TV_IP>
 ```
