@@ -90,6 +90,8 @@ public final class LauncherSettingsActivity extends Activity {
         });
         findViewById(R.id.tvSettingsChoice).setOnClickListener(v ->
                 open(Config.systemIntent(getPackageManager(), Settings.ACTION_SETTINGS)));
+        findViewById(R.id.btSettingsChoice).setOnClickListener(v ->
+                open(Config.systemIntent(getPackageManager(), Settings.ACTION_BLUETOOTH_SETTINGS)));
         refresh();
         columnChoices[Math.max(0, Math.min(columns - 4, 3))].requestFocus();
     }

@@ -28,6 +28,10 @@
         </intent>
         <!-- China-market MIUI TV firmware: the Settings and Wi-Fi pills fall back to Xiaomi's settings app. -->
         <package android:name="com.xiaomi.mitv.settings" />
+        <!-- Amazon Fire OS Settings & Equipment Control packages -->
+        <package android:name="com.amazon.tv.settings.v2" />
+        <package android:name="com.amazon.tv.settings" />
+        <package android:name="com.amazon.tv.devicecontrolsettings" />
     </queries>
 
     <application

@@ -43,7 +43,33 @@ On standard Android TV, invoking `android.settings.SETTINGS` opens the main sett
 
 In our compiled CleanYourTV build (`launcher/cleanyourtv-release.apk`), `Config.systemIntent()` intercepts standard settings actions and maps them directly to Fire TV's native settings activities:
 - **Device & System Settings:** `com.amazon.tv.settings.v2/.tv.device.DeviceActivity`
+- **Controllers & Bluetooth Devices:** `com.amazon.tv.settings.v2/.tv.controllers_bluetooth_devices.ControllersAndBluetoothActivity`
+- **Equipment Control (IR / CEC TV & Volume):** `com.amazon.tv.devicecontrolsettings/.screens.main_menu.OzOobeSettingsActivity`
 - **Network / Wi-Fi:** `com.amazon.tv.settings.v2/.tv.network.NetworkActivity`
 - **Display & Audio:** `com.amazon.tv.settings.v2/.tv.display_sounds.DisplayAndSoundsActivity`
 - **Application Management:** `com.amazon.tv.settings.v2/.tv.applications.ApplicationsActivity`
+
+## 6. Remote Volume Buttons / Bluetooth / Equipment Control Issues
+If your Fire TV remote's **Volume Up/Down** stops controlling your TV or soundbar after debloating or switching launchers:
+1. **Re-open Equipment Control directly:**
+   - In the updated CleanYourTV launcher (`v1.2.1+` / rebuilt APK), click the top-right **Settings** pill and select **Equipment control** (or **Bluetooth & remotes** to re-pair accessories).
+   - Or launch it over ADB:
+     ```bash
+     adb shell "am start -n com.amazon.tv.devicecontrolsettings/.screens.main_menu.OzOobeSettingsActivity"
+     ```
+2. **Re-sync TV IR / HDMI-CEC Profile:**
+   - Inside Equipment Control, go to **Manage Equipment → TV → Change TV** (or **Infrared Options**) and re-test your TV brand so the remote re-learns the IR/CEC volume codes.
+   - Inside **Display & Sounds**, verify **HDMI CEC Device Control** is turned on if your TV uses CEC for volume.
+3. **Whole-Home Audio / Alexa Home Theater Users:**
+   - If you route audio to Echo speakers, re-enable Whole-Home Audio:
+     ```bash
+     adb shell "/data/local/tmp/gl/su -c 'pm enable --user 0 com.amazon.whad; pm enable --user 0 com.amazon.whasettings'"
+     ```
+4. **Switching to an Alternative Launcher (Projectivy, Flauncher, etc.):**
+   - `clean.sh` supports binding any TV launcher natively:
+     ```bash
+     ./clean.sh <FIRE_TV_IP> --apk /path/to/ProjectivyLauncher.apk
+     # Or if already installed:
+     ./clean.sh <FIRE_TV_IP> --home com.spocky.projengmenu/.ui.home.MainActivity
+     ```
 

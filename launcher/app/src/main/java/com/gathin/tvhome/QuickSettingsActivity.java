@@ -3,6 +3,7 @@ package com.gathin.tvhome;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
@@ -25,12 +26,21 @@ public final class QuickSettingsActivity extends Activity {
         setContentView(R.layout.activity_quick_settings);
         findViewById(R.id.scrim).setOnClickListener(v -> finish());
         LinearLayout rows = findViewById(R.id.rows);
+        PackageManager pm = getPackageManager();
         addRow(rows, R.drawable.ic_settings, R.string.tv_settings, 0,
-                Config.systemIntent(getPackageManager(), Settings.ACTION_SETTINGS));
-        addRow(rows, R.drawable.ic_picture, R.string.quick_picture, 0, new Intent(Settings.ACTION_DISPLAY_SETTINGS));
-        addRow(rows, R.drawable.ic_wifi, R.string.quick_network, 0, new Intent(Settings.ACTION_WIFI_SETTINGS));
+                Config.systemIntent(pm, Settings.ACTION_SETTINGS));
+        addRow(rows, R.drawable.ic_settings, R.string.bluetooth_settings, 0,
+                Config.systemIntent(pm, Settings.ACTION_BLUETOOTH_SETTINGS));
+        Intent equip = Config.equipmentControlIntent(pm);
+        if (equip != null) {
+            addRow(rows, R.drawable.ic_settings, R.string.equipment_control, 0, equip);
+        }
+        addRow(rows, R.drawable.ic_picture, R.string.quick_picture, 0,
+                Config.systemIntent(pm, Settings.ACTION_DISPLAY_SETTINGS));
+        addRow(rows, R.drawable.ic_wifi, R.string.quick_network, 0,
+                Config.systemIntent(pm, Settings.ACTION_WIFI_SETTINGS));
         addRow(rows, R.drawable.ic_apps, R.string.quick_apps, R.string.quick_apps_hint,
-                new Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS));
+                Config.systemIntent(pm, Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS));
         // Through Home, so it rebuilds with the new choices when Launcher settings closes.
         addRow(rows, R.drawable.ic_home_settings, R.string.launcher_settings, 0,
                 new Intent(this, MainActivity.class).setAction(MainActivity.ACTION_LAUNCHER_SETTINGS));
@@ -62,8 +72,9 @@ public final class QuickSettingsActivity extends Activity {
         else hint.setVisibility(View.GONE);
         row.setOnClickListener(v -> {
             try {
+                if (target == null) throw new ActivityNotFoundException();
                 startActivity(target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            } catch (ActivityNotFoundException e) {
+            } catch (ActivityNotFoundException | SecurityException e) {
                 Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show();
             }
             finish();

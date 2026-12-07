@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.res.Resources;
 import android.graphics.Color;
 import android.provider.Settings;
@@ -20,7 +21,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The launcher's settings: the values in res/values/config.xml, with an optional overlay read from
@@ -294,38 +297,105 @@ final class Config {
         return out;
     }
 
+    private static final String FIRE_SETTINGS_V2 = "com.amazon.tv.settings.v2";
+    private static final String FIRE_SETTINGS_V1 = "com.amazon.tv.settings";
+    private static final String FIRE_DEVICE_CONTROL_PKG = "com.amazon.tv.devicecontrolsettings";
+    static final String ACTION_EQUIPMENT_CONTROL = "com.amazon.tv.oobe.settings.ACTION.DEVICE_CONTROL";
+
+    private static final Map<String, String[][]> FIRE_TV_FALLBACKS;
+    static {
+        Map<String, String[][]> m = new HashMap<>();
+        m.put(Settings.ACTION_SETTINGS, new String[][]{
+                {FIRE_SETTINGS_V2, FIRE_SETTINGS_V2 + ".tv.SettingsActivity"},
+                {FIRE_SETTINGS_V2, FIRE_SETTINGS_V2 + ".tv.device.DeviceActivity"},
+        });
+        m.put(Settings.ACTION_BLUETOOTH_SETTINGS, new String[][]{
+                {FIRE_SETTINGS_V2, FIRE_SETTINGS_V2 + ".tv.controllers_bluetooth_devices.ControllersAndBluetoothActivity"},
+                {FIRE_SETTINGS_V2, FIRE_SETTINGS_V2 + ".tv.controllers_bluetooth_devices.CustomizableButtonsActivity"},
+                {FIRE_SETTINGS_V1, FIRE_SETTINGS_V1 + ".tv.BuellerControllersSettingsActivity"},
+        });
+        m.put(Settings.ACTION_DISPLAY_SETTINGS, new String[][]{
+                {FIRE_SETTINGS_V2, FIRE_SETTINGS_V2 + ".tv.display_sounds.DisplayAndSoundsActivity"},
+        });
+        m.put(Settings.ACTION_WIFI_SETTINGS, new String[][]{
+                {FIRE_SETTINGS_V2, FIRE_SETTINGS_V2 + ".tv.network.NetworkActivity"},
+        });
+        m.put(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, new String[][]{
+                {FIRE_SETTINGS_V2, FIRE_SETTINGS_V2 + ".tv.applications.ApplicationsActivity"},
+        });
+        FIRE_TV_FALLBACKS = Collections.unmodifiableMap(m);
+    }
+
+    static boolean isSafeActivityInfo(boolean exported, String permission, String className) {
+        return exported && permission == null && className != null && !className.contains("CTSDummy");
+    }
+
+    private static boolean isLaunchable(PackageManager pm, Intent intent) {
+        ResolveInfo ri = pm.resolveActivity(intent, 0);
+        if (ri == null || ri.activityInfo == null) return false;
+        return isSafeActivityInfo(ri.activityInfo.exported, ri.activityInfo.permission, ri.activityInfo.name);
+    }
+
+    private static Intent tryComponents(PackageManager pm, String[][] candidates) {
+        if (candidates == null) return null;
+        for (String[] pair : candidates) {
+            Intent candidate = new Intent().setComponent(new ComponentName(pair[0], pair[1]));
+            if (isLaunchable(pm, candidate)) return candidate;
+        }
+        return null;
+    }
+
+    static boolean isFireTvDevice(PackageManager pm) {
+        return tryComponents(pm, FIRE_TV_FALLBACKS.get(Settings.ACTION_SETTINGS)) != null;
+    }
+
     /**
-     * Resolves an Intent for a system action, handling OEM quirks on Fire OS and Xiaomi TV.
+     * Returns true if clicking Settings directly opens a full top-level TV settings hub rather than
+     * a restricted Fire OS sub-menu such as DeviceActivity ("My Fire TV").
+     */
+    static boolean hasFullSettingsHub(PackageManager pm) {
+        Intent fireHub = new Intent().setComponent(
+                new ComponentName(FIRE_SETTINGS_V2, FIRE_SETTINGS_V2 + ".tv.SettingsActivity"));
+        if (isLaunchable(pm, fireHub)) return true;
+        if (isFireTvDevice(pm)) return false;
+        return isLaunchable(pm, new Intent(Settings.ACTION_SETTINGS));
+    }
+
+    static Intent equipmentControlIntent(PackageManager pm) {
+        Intent byAction = new Intent(ACTION_EQUIPMENT_CONTROL);
+        if (isLaunchable(pm, byAction)) return byAction;
+        Intent oobe = new Intent().setComponent(new ComponentName(
+                FIRE_DEVICE_CONTROL_PKG, FIRE_DEVICE_CONTROL_PKG + ".screens.main_menu.OzOobeSettingsActivity"));
+        return isLaunchable(pm, oobe) ? oobe : null;
+    }
+
+    /**
+     * Resolves an Intent for a system settings action, handling OEM quirks on Fire OS and Xiaomi TV.
      * On Fire OS, android.settings.SETTINGS resolves to CTSDummySettingsHandler which finishes
-     * immediately. We bypass this stub and launch Fire TV's actual device settings activity.
+     * immediately, and some sub-settings actions require direct Fire TV component targets.
      */
     static Intent systemIntent(PackageManager pm, String standardAction) {
         if (Settings.ACTION_SETTINGS.equals(standardAction)) {
-            Intent fireSettings = new Intent().setComponent(new ComponentName(
-                    "com.amazon.tv.settings.v2", "com.amazon.tv.settings.v2.tv.device.DeviceActivity"));
-            if (fireSettings.resolveActivity(pm) != null) {
-                return fireSettings;
-            }
+            Intent fire = tryComponents(pm, FIRE_TV_FALLBACKS.get(Settings.ACTION_SETTINGS));
+            if (fire != null) return fire;
         }
 
-        Intent i = new Intent(standardAction);
-        ComponentName cn = i.resolveActivity(pm);
-        if (cn != null && !cn.getClassName().contains("CTSDummy")) {
-            return i;
+        Intent std = new Intent(standardAction);
+        if (isLaunchable(pm, std)) {
+            return std;
+        }
+
+        Intent fireFallback = tryComponents(pm, FIRE_TV_FALLBACKS.get(standardAction));
+        if (fireFallback != null) {
+            return fireFallback;
         }
 
         Intent xiaomi = new Intent().setComponent(new ComponentName(
                 "com.xiaomi.mitv.settings", "com.xiaomi.mitv.settings.entry.MainActivity"));
-        if (xiaomi.resolveActivity(pm) != null) {
+        if (isLaunchable(pm, xiaomi)) {
             return xiaomi;
         }
 
-        Intent fireFallback = new Intent().setComponent(new ComponentName(
-                "com.amazon.tv.settings.v2", "com.amazon.tv.settings.v2.tv.device.DeviceActivity"));
-        if (fireFallback.resolveActivity(pm) != null) {
-            return fireFallback;
-        }
-
-        return new Intent(standardAction);
+        return std;
     }
 }

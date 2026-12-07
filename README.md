@@ -20,9 +20,9 @@ https://github.com/user-attachments/assets/50a20ff4-1f96-45c5-95a8-ff9bfb6030ed
 
 The included CleanYourTV build (`launcher/cleanyourtv-release.apk`) contains modifications tailored specifically for Fire OS behavior:
 
-1. **Fire OS Settings Intent Routing (`CTSDummySettingsHandler` Bypass):**
-   - **Problem:** Upstream CleanYourTV triggers standard `android.settings.SETTINGS`. On Fire OS, Amazon intercepts this action and routes it to `com.amazon.tv.settings.v2.compliance.CTSDummySettingsHandler` (a compliance stub that executes `finish()` immediately upon launch, causing the Settings button to fail silently).
-   - **Fix:** In [`Config.systemIntent()`](launcher/app/src/main/java/com/gathin/tvhome/Config.java#L295-L330), the launcher checks resolved activity class names, detects `CTSDummy*` stubs, and redirects directly to `com.amazon.tv.settings.v2/.tv.device.DeviceActivity` (and Wi-Fi to `com.amazon.tv.settings.v2/.tv.network.NetworkActivity`).
+1. **Fire OS Settings, Bluetooth & Equipment Control Routing (`CTSDummySettingsHandler` Bypass):**
+   - **Problem:** Upstream CleanYourTV triggers standard `android.settings.SETTINGS`. On Fire OS, Amazon intercepts this action and routes it to `com.amazon.tv.settings.v2.compliance.CTSDummySettingsHandler` (a compliance stub that executes `finish()` immediately upon launch). Moreover, jumping only to `DeviceActivity` ("My Fire TV") leaves no UI path to **Controllers & Bluetooth Devices** or **Equipment Control** once `com.amazon.tv.launcher` is disabled.
+   - **Fix:** [`Config.systemIntent()`](launcher/app/src/main/java/com/gathin/tvhome/Config.java) verifies exported/unprivileged components across all Settings categories and routes directly to Fire TV's native **Controllers & Bluetooth** (`ControllersAndBluetoothActivity`), **Equipment Control** (`OzOobeSettingsActivity`), **Display & Sounds** (`DisplayAndSoundsActivity`), **Network** (`NetworkActivity`), **Applications** (`ApplicationsActivity`), and **My Fire TV** (`DeviceActivity`) sub-screens inside [`MainActivity`](launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java), [`QuickSettingsActivity`](launcher/app/src/main/java/com/gathin/tvhome/QuickSettingsActivity.java), and [`LauncherSettingsActivity`](launcher/app/src/main/java/com/gathin/tvhome/LauncherSettingsActivity.java).
 2. **SSID Privacy Anonymization:**
    - The top status pill replaces raw Wi-Fi network SSIDs with `"HOME WIFI"` to prevent leaking private home network names during screen recordings, screenshots, and repository demos.
 
@@ -72,7 +72,7 @@ This repository manages launcher replacement, package manager bypasses, and syst
 > **Is the exploit binary bundled?**  
 > No. The kernel exploit binary (`ghostlock_root`) is not distributed directly inside this repository.  
 > - **Precompiled Binaries:** Prebuilt binaries matching specific Fire OS kernel releases (4.4, 4.9, 4.14) can be found in the [GhostLock XDA threads](https://xdaforums.com/t/temp-root-fire-tv-stick-4k-max-1st-gen-kara.4801361/) or directly from [R0rt1z2/GhostLock](https://github.com/R0rt1z2/GhostLock).
-> - **Building from Source:** If you compile from source, clone [GhostLock](https://github.com/R0rt1z2/GhostLock) and execute `./makedist.sh`. GhostLock's `makedist.sh` **automatically downloads the required Android NDK (r29)** into its build cache; you do not need NDK packaged in your distro's apt repositories.
+> - **Building from Source:** If you compile from source, clone [GhostLock](https://github.com/R0rt1z2/GhostLock) and execute `./makedist.sh`. GhostLock's `makedist.sh` attempts to download Android NDK (r29) automatically; if it fails in a minimal Linux/Debian environment, download NDK r29 manually or grab a precompiled binary from XDA.
 > - **Staging on Fire TV:**
 >   ```bash
 >   adb shell "mkdir -p /data/local/tmp/gl"
@@ -92,9 +92,11 @@ This repository manages launcher replacement, package manager bypasses, and syst
 *Example: `./clean.sh 192.168.1.50`*
 
 Options:
-- `./clean.sh <IP> --launcher-only`: only install CleanYourTV and set default Home.
+- `./clean.sh <IP> --launcher-only`: only install the launcher and set default Home.
 - `./clean.sh <IP> --debloat-only`: only debloat telemetry, ads, and set AdGuard DNS.
-- `./clean.sh <IP> --build`: rebuild launcher APK from source using Gradle.
+- `./clean.sh <IP> --build`: rebuild CleanYourTV APK from source using Gradle.
+- `./clean.sh <IP> --apk <path/to/launcher.apk>`: install and set **any** custom TV launcher APK (e.g., Projectivy Launcher, Flauncher, Wolf Launcher) instead of CleanYourTV.
+- `./clean.sh <IP> --home <pkg[/activity]>`: bind a specific already-installed launcher package/activity as native default Home (e.g., `--home com.spocky.projengmenu/.ui.home.MainActivity`).
 
 #### Windows (Git Bash) Compatibility
 The scripts (`clean.sh` and `restore.sh`) natively support **Windows via Git Bash**. They automatically configure `MSYS_NO_PATHCONV=1` and `MSYS2_ARG_CONV_EXCL="*"` so MSYS does not mangle remote Android POSIX paths (`/data/local/tmp/...`), and use active TCP connect loops for Wi-Fi ADB.

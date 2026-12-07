@@ -359,7 +359,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             open(systemIntent(Settings.ACTION_WIFI_SETTINGS));
             return true;
         });
-        btnSettings.setOnClickListener(v -> open(systemIntent(Settings.ACTION_SETTINGS)));
+        btnSettings.setOnClickListener(v -> openSettingsPill());
         btnSettings.setOnLongClickListener(v -> {
             showSettingsMenu();
             return true;
@@ -1091,10 +1091,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     private void open(Intent i) {
+        if (i == null) {
+            Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show();
+            return;
+        }
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             startActivity(i);
-        } catch (ActivityNotFoundException e) {
+        } catch (ActivityNotFoundException | SecurityException e) {
             Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show();
         }
     }
@@ -1262,17 +1266,43 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     // ---- launcher settings and module cards -------------------------------------------------------
 
-    /** Keep a normal Settings click for the TV; the launcher's choices live behind hold OK. */
+    private void openSettingsPill() {
+        if (Config.hasFullSettingsHub(getPackageManager())) {
+            open(systemIntent(Settings.ACTION_SETTINGS));
+        } else {
+            showSettingsMenu();
+        }
+    }
+
+    /** Keep a normal Settings click for the TV when a root settings hub is exposed; otherwise list sections plus launcher settings. */
     private void showSettingsMenu() {
         View anchor = findViewById(R.id.btnSettings);
         View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
         LinearLayout rows = panel.findViewById(R.id.rows);
-        PopupWindow popup = glassPopup(panel, (int) (200 * density));
+        int minWidth = (int) (240 * density);
+        PopupWindow popup = glassPopup(panel, minWidth);
+        if (Config.isFireTvDevice(getPackageManager()) || !Config.hasFullSettingsHub(getPackageManager())) {
+            addSettingsMenuRow(rows, popup, R.string.bluetooth_settings,
+                    () -> open(systemIntent(Settings.ACTION_BLUETOOTH_SETTINGS)));
+            Intent equip = Config.equipmentControlIntent(getPackageManager());
+            if (equip != null) {
+                addSettingsMenuRow(rows, popup, R.string.equipment_control, () -> open(equip));
+            }
+            addSettingsMenuRow(rows, popup, R.string.quick_picture,
+                    () -> open(systemIntent(Settings.ACTION_DISPLAY_SETTINGS)));
+            addSettingsMenuRow(rows, popup, R.string.quick_network,
+                    () -> open(systemIntent(Settings.ACTION_WIFI_SETTINGS)));
+            addSettingsMenuRow(rows, popup, R.string.quick_apps,
+                    () -> open(systemIntent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)));
+            addSettingsMenuRow(rows, popup, R.string.tv_settings,
+                    () -> open(systemIntent(Settings.ACTION_SETTINGS)));
+            addSeparator(rows);
+        }
         addSettingsMenuRow(rows, popup, R.string.launcher_settings, () -> startActivityForResult(
                 new Intent(this, LauncherSettingsActivity.class), LAUNCHER_SETTINGS_REQUEST));
         if (moduleCards) addSettingsMenuRow(rows, popup, R.string.module_cards, this::showModuleCards);
         panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-        popup.setWidth(Math.max((int) (200 * density), panel.getMeasuredWidth()));
+        popup.setWidth(Math.max(minWidth, panel.getMeasuredWidth()));
         // Hebrew puts Settings at the left of the header: grow the menu inward from it.
         dropIn(popup, panel, anchor, getResources().getBoolean(R.bool.rtl_menu_bar)
                 ? Gravity.START : Gravity.END);
