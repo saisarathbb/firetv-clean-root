@@ -73,3 +73,8 @@ If your Fire TV remote's **Volume Up/Down** stops controlling your TV or soundba
      ./clean.sh <FIRE_TV_IP> --home com.spocky.projengmenu/.ui.home.MainActivity
      ```
 
+## 7. Fire OS 5 (`tank` / Fire TV Stick 2nd Gen) Notes
+- **Root Required:** On Fire OS 5 (Android 5.1.1, API 22), `pm disable-user` fails without root (`uid=2000` denial). Use [`Anezium/ghostlock-firetv-tank`](https://github.com/Anezium/ghostlock-firetv-tank) (kernel `3.10.54`, MT8127) rather than `R0rt1z2/GhostLock`.
+- **CleanYourTV Compatibility:** `launcher/cleanyourtv-release.apk` requires Android 8.0+ (API 26+) and fails on Fire OS 5 with `INSTALL_FAILED_OLDER_SDK`. Use **Leanback Launcher** (`LeanbackOnFire`) or **Aura TV** with `--apk` instead.
+- **Home Replacement:** Android 5.1 does not have `cmd package set-home-activity`, and `com.amazon.tv.launcher` also hosts Fire OS 5 Settings. `clean.sh` automatically uses `profiles/tank_fireos5.txt` and disables only `com.amazon.tv.launcher/.ui.HomeActivity_vNext` and `com.amazon.firehomestarter`.
+

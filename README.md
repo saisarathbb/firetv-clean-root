@@ -34,6 +34,7 @@ The included CleanYourTV build (`launcher/cleanyourtv-release.apk`) contains mod
 
 | Platform / Generation | Fire OS Version | Root Vector (GhostLock) | Custom Launcher Handover | Status |
 | :--- | :--- | :--- | :--- | :--- |
+| **Fire TV Stick 2nd Gen** (`tank` / `AFTT`) | Fire OS 5.2.9.5 (Android 5.1.1, API 22) | Vulnerable (`Anezium/ghostlock-firetv-tank`, Kernel 3.10.54) | `pm disable com.amazon.tv.launcher/.ui.HomeActivity_vNext` + `--apk` (Leanback Launcher / Aura TV; CleanYourTV requires API 26+) | **Supported via `--apk`** |
 | **Fire TV Stick Lite / 3rd Gen** (`sheldon` / `sheldonp`) | Fire OS 7.7.1.6 (Android 9) | Vulnerable (CVE-2024-43499) | `cmd package set-home-activity` | **Fully Functional** |
 | **Fire TV Stick 4K 1st Gen** (`mantis`) | Fire OS 6.2.x / 7.x | Vulnerable | `cmd package set-home-activity` | **Fully Functional** |
 | **Fire TV Stick 4K Max 1st Gen** (`kara`) | Fire OS 7.2.x - 7.6.x | Vulnerable | `cmd package set-home-activity` | **Fully Functional** |
@@ -137,7 +138,8 @@ firetv-clean-root/
 │   └── cleanyourtv-release.apk  # Prebuilt CleanYourTV launcher binary (328 KB)
 ├── profiles/
 │   ├── sheldon_lite_fireos7.txt # Debloat profile for Fire TV Stick Lite (Fire OS 7)
-│   └── mantis_4k_fireos6.txt    # Debloat profile for Fire TV Stick 4K (Fire OS 6)
+│   ├── mantis_4k_fireos6.txt    # Debloat profile for Fire TV Stick 4K (Fire OS 6)
+│   └── tank_fireos5.txt         # Debloat profile for Fire TV Stick 2nd Gen (Fire OS 5)
 ├── docs/
 │   ├── ARCHITECTURE.md          # Exploit details, SELinux patching, and Home intent routing
 │   ├── DEBLOAT_LISTS.md         # Full package breakdown: safe vs load-bearing

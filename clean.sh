@@ -29,6 +29,7 @@ LAUNCHER_HOME="com.gathin.tvhome/.MainActivity"
 MODEL=""
 BOARD=""
 FIREOS=""
+API_LEVEL=28
 
 # Parse arguments
 while [ $# -gt 0 ]; do
@@ -103,7 +104,9 @@ check_connection() {
     MODEL=$(timeout 5s adb -s "$TARGET" shell getprop ro.product.model 2>/dev/null | tr -d '\r')
     BOARD=$(timeout 5s adb -s "$TARGET" shell getprop ro.product.name 2>/dev/null | tr -d '\r')
     FIREOS=$(timeout 5s adb -s "$TARGET" shell getprop ro.build.version.name 2>/dev/null | tr -d '\r')
-    echo "Connected: $MODEL ($BOARD) running $FIREOS"
+    API_LEVEL=$(timeout 5s adb -s "$TARGET" shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r' || echo 28)
+    case "$API_LEVEL" in ''|*[!0-9]*) API_LEVEL=28 ;; esac
+    echo "Connected: $MODEL ($BOARD) running $FIREOS (API $API_LEVEL)"
 }
 
 # 2. Check/Initialize GhostLock Root Daemon
@@ -135,7 +138,9 @@ check_root() {
 debloat_system() {
     echo "[3/6] Debloating telemetry, analytics, and recommendation services..."
     PROFILE="profiles/sheldon_lite_fireos7.txt"
-    if [ "$BOARD" = "mantis" ] || case "$FIREOS" in "Fire OS 6"*) true ;; *) false ;; esac; then
+    if [ "$BOARD" = "tank" ] || [ "$API_LEVEL" -lt 24 ] || case "$FIREOS" in "Fire OS 5"*) true ;; *) false ;; esac; then
+        PROFILE="profiles/tank_fireos5.txt"
+    elif [ "$BOARD" = "mantis" ] || case "$FIREOS" in "Fire OS 6"*) true ;; *) false ;; esac; then
         PROFILE="profiles/mantis_4k_fireos6.txt"
     fi
     echo "Using profile: $PROFILE"
@@ -158,9 +163,11 @@ debloat_system() {
         echo "Debloat profile applied."
     fi
 
-    # Set AdGuard Private DNS
-    echo "Setting AdGuard Private DNS (ad and tracker blocking)..."
-    su_exec "settings put global private_dns_specifier dns.adguard-dns.com; settings put global private_dns_mode hostname"
+    # Set AdGuard Private DNS (Android 9+ / API 28+)
+    if [ "$API_LEVEL" -ge 28 ]; then
+        echo "Setting AdGuard Private DNS (ad and tracker blocking)..."
+        su_exec "settings put global private_dns_specifier dns.adguard-dns.com; settings put global private_dns_mode hostname"
+    fi
 }
 
 # Resolve package name from a local APK using host tools if available
@@ -217,6 +224,11 @@ install_launcher() {
             exit 1
         fi
     else
+        if [ "$API_LEVEL" -lt 26 ]; then
+            echo "ERROR: CleanYourTV requires Android 8.0+ (API 26+), but this device is running $FIREOS (API $API_LEVEL)." >&2
+            echo "Pass a compatible launcher (such as Leanback Launcher or Aura TV) via --apk <file.apk> or --home <pkg>." >&2
+            exit 1
+        fi
         echo "[4/6] Installing CleanYourTV custom launcher..."
         apk="launcher/cleanyourtv-release.apk"
 
@@ -287,7 +299,7 @@ install_launcher() {
         fi
     fi
 
-    if [ -z "$LAUNCHER_HOME" ]; then
+    if [ -z "$LAUNCHER_HOME" ] && [ "$API_LEVEL" -ge 24 ]; then
         LAUNCHER_HOME=$(resolve_home_activity "$LAUNCHER_PKG")
         if [ -z "$LAUNCHER_HOME" ]; then
             echo "ERROR: Package '$LAUNCHER_PKG' does not expose a CATEGORY_HOME activity. Re-run with --home <pkg/activity>." >&2
@@ -300,39 +312,48 @@ install_launcher() {
     if [ "$LAUNCHER_PKG" = "com.gathin.tvhome" ]; then
         su_exec "pm grant com.gathin.tvhome android.permission.ACCESS_FINE_LOCATION 2>/dev/null || true"
     fi
-    su_exec "cmd package compile -m speed -f $LAUNCHER_PKG 2>/dev/null || true"
-
-    # Method 4: Test launch the activity BEFORE touching stock launcher
-    echo "Testing launcher startup ($LAUNCHER_HOME)..."
-    START_OUT=$(timeout 10s adb -s "$TARGET" shell "am start -W -n $LAUNCHER_HOME" 2>&1 || true)
-    echo "$START_OUT"
-    if echo "$START_OUT" | grep -qi "Error"; then
-        echo "ERROR: Launcher activity '$LAUNCHER_HOME' failed to start; stock launcher left enabled." >&2
-        exit 1
+    if [ "$API_LEVEL" -ge 24 ]; then
+        su_exec "cmd package compile -m speed -f $LAUNCHER_PKG 2>/dev/null || true"
     fi
 
-    # Method 5: Disable stock Amazon launcher
-    echo "Disabling stock Amazon launcher and setup wrappers..."
-    su_exec "pm disable-user --user 0 com.amazon.tv.launcher 2>/dev/null || pm disable com.amazon.tv.launcher"
-    su_exec "pm disable-user --user 0 com.amazon.tv.oobe 2>/dev/null || pm disable com.amazon.tv.oobe || true"
-    su_exec "pm disable-user --user 0 com.amazon.firehomestarter 2>/dev/null || pm disable com.amazon.firehomestarter || true"
-
-    # Method 6: Bind default HOME activity
-    echo "Setting $LAUNCHER_HOME as default Home activity..."
-    su_exec "cmd package set-home-activity --user 0 $LAUNCHER_HOME"
-
-    # Method 7: Post-handover verification & rollback check
-    HOME_NOW=$(timeout 5s adb -s "$TARGET" shell "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME" | tail -n 1 | tr -d '\r')
-    case "$HOME_NOW" in
-        "$LAUNCHER_PKG"/*)
-            echo "Home successfully resolved to: $HOME_NOW"
-            ;;
-        *)
-            echo "WARNING: Home resolved to '$HOME_NOW' instead of $LAUNCHER_PKG. Rolling back..." >&2
-            su_exec "pm enable --user 0 com.amazon.tv.launcher 2>/dev/null || true"
+    # Method 4: Test launch the activity BEFORE touching stock launcher
+    if [ -n "$LAUNCHER_HOME" ]; then
+        echo "Testing launcher startup ($LAUNCHER_HOME)..."
+        START_OUT=$(timeout 10s adb -s "$TARGET" shell "am start -W -n $LAUNCHER_HOME" 2>&1 || true)
+        echo "$START_OUT"
+        if echo "$START_OUT" | grep -qi "Error"; then
+            echo "ERROR: Launcher activity '$LAUNCHER_HOME' failed to start; stock launcher left enabled." >&2
             exit 1
-            ;;
-    esac
+        fi
+    fi
+
+    # Method 5: Disable stock Amazon launcher & Method 6/7: Bind/verify HOME
+    if [ "$API_LEVEL" -lt 24 ]; then
+        echo "Fire OS 5 (API $API_LEVEL): disabling stock HomeActivity_vNext only (preserving Settings)..."
+        su_exec "pm disable com.amazon.tv.launcher/.ui.HomeActivity_vNext 2>/dev/null || true"
+        su_exec "pm disable com.amazon.firehomestarter 2>/dev/null || true"
+        echo "Press Home on your remote and select '$LAUNCHER_PKG' -> Always if prompted."
+    else
+        echo "Disabling stock Amazon launcher and setup wrappers..."
+        su_exec "pm disable-user --user 0 com.amazon.tv.launcher 2>/dev/null || pm disable com.amazon.tv.launcher"
+        su_exec "pm disable-user --user 0 com.amazon.tv.oobe 2>/dev/null || pm disable com.amazon.tv.oobe || true"
+        su_exec "pm disable-user --user 0 com.amazon.firehomestarter 2>/dev/null || pm disable com.amazon.firehomestarter || true"
+
+        echo "Setting $LAUNCHER_HOME as default Home activity..."
+        su_exec "cmd package set-home-activity --user 0 $LAUNCHER_HOME"
+
+        HOME_NOW=$(timeout 5s adb -s "$TARGET" shell "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME" | tail -n 1 | tr -d '\r')
+        case "$HOME_NOW" in
+            "$LAUNCHER_PKG"/*)
+                echo "Home successfully resolved to: $HOME_NOW"
+                ;;
+            *)
+                echo "WARNING: Home resolved to '$HOME_NOW' instead of $LAUNCHER_PKG. Rolling back..." >&2
+                su_exec "pm enable --user 0 com.amazon.tv.launcher 2>/dev/null || true"
+                exit 1
+                ;;
+        esac
+    fi
 
     # Method 8: Optional key accessibility services (CleanYourTV only)
     if [ "$LAUNCHER_PKG" = "com.gathin.tvhome" ] && [ "${HOME_KEY_SERVICE:-0}" = 1 ]; then
@@ -353,8 +374,10 @@ block_ota() {
 
 # 6. Launch and Bring Launcher to Front
 launch_home() {
-    echo "[6/6] Bringing $LAUNCHER_HOME to front..."
-    timeout 5s adb -s "$TARGET" shell "am start -n $LAUNCHER_HOME >/dev/null 2>&1 || true"
+    echo "[6/6] Bringing $LAUNCHER_PKG to front..."
+    if [ -n "$LAUNCHER_HOME" ]; then
+        timeout 5s adb -s "$TARGET" shell "am start -n $LAUNCHER_HOME >/dev/null 2>&1 || true"
+    fi
     timeout 5s adb -s "$TARGET" shell "input keyevent 3"
 }
 

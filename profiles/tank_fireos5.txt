@@ -1,0 +1,63 @@
+# Fire TV Stick 2nd Gen (tank / AFTT) - Fire OS 5.2.9.5 (Android 5.1.1 Lollipop, API 22)
+# Root-Enforced Debloat Profile (contributed by @rahuling in Issue #3)
+# Note: Root (via Anezium/ghostlock-firetv-tank) is required on Fire OS 5; pm disable-user fails without uid=0.
+
+# Amazon Telemetry, Metrics, Diagnostics & Crash Logging
+com.amazon.client.metrics
+com.amazon.device.crashmanager
+com.amazon.device.logmanager
+com.amazon.device.metrics
+com.amazon.dp.logger
+com.amazon.perfcollection
+com.amazon.tv.developer.dataservice
+com.amazon.tv.fw.metrics
+com.amazon.ceviche
+com.amazon.wifilocker
+com.fireos.usagestats.proxy
+com.amazon.diode/.events.ExternalEventReceiver
+com.amazon.diode/.StartEventReceiver
+
+# Ads, Sponsored Content, Alexa & Shopping
+com.amazon.alexa.externalmediaplayer.fireos
+com.amazon.alexamediaplayer.runtime.ftv
+com.amazon.alexashopping
+com.amazon.ftv.screensaver
+com.amazon.ftvads.deeplinking
+com.amazon.gamehub
+com.amazon.hybridadidservice
+com.amazon.imdb.tv.android.app
+com.amazon.kor.demo
+com.amazon.kso.blackbird
+com.amazon.minitv.android.app
+com.amazon.shoptv.client
+com.amazon.shoptv.firetv.client
+com.amazon.tv.alexaalerts
+com.amazon.tv.alexanotifications
+com.amazon.tv.csapp
+com.amazon.tv.easyupgrade
+com.amazon.tv.livetv
+com.amazon.tv.support
+com.amazon.vizzini
+com.amazon.device.sale.service
+com.imdb.livingroom.firetv
+
+# Preloaded Bloatware, Tutorials & Unused Services
+com.amazon.aria
+com.amazon.assetsync.service
+com.amazon.adep
+com.amazon.bueller.music
+com.amazon.bueller.photos
+com.amazon.connectivitydiag/.backend.CaptivePortalReceiver
+com.amazon.firebat
+com.amazon.ods.kindleconnect
+com.amazon.storm.lightning.tutorial
+com.amazon.tahoe
+com.amazon.tmm.tutorial
+com.amazon.tv.ffsprovisioneeclient
+com.amazon.tv.notificationcenter
+com.amazon.tv.releasenotes
+com.amazon.wha.mediabrowserservice
+
+# Stock Home Wrapper (Do NOT disable full com.amazon.tv.launcher on Fire OS 5; it hosts Settings)
+com.amazon.tv.launcher/.ui.HomeActivity_vNext
+com.amazon.firehomestarter
